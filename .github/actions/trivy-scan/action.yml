@@ -40,6 +40,18 @@ inputs:
       `fs`/`image`). Per the IRD-021 gate-policy matrix / ADR-012.
     required: false
     default: "block"
+  trivyignores:
+    description: >
+      Optional path (relative to the repo root) to ONE `.trivyignore.yaml` — the only exception
+      mechanism IRD-021 allows: every entry names the finding ID, the `paths` it applies to, a
+      `statement` (why), and an `expired_at` at most 90 days out; an expired entry stops
+      suppressing and the gate fails again, forcing a re-review. Applied to BOTH passes, so an
+      accepted, documented exception does not reappear as an open Security-tab alert forever
+      (the file itself is the visible record). Empty (default) = no exceptions — unchanged
+      behaviour for every existing caller. First caller: `deploy` trivy-config, for third-party
+      controller-chart RBAC (TSG-039, MIN-17).
+    required: false
+    default: ""
   trivy-version:
     description: >
       Trivy release to install, from GitHub Releases, sha256-verified against that release's
@@ -124,6 +136,7 @@ runs:
         output: "trivy-results.sarif"
         severity: ${{ inputs.severity }}
         exit-code: "0"                 # report only — never fails here
+        trivyignores: ${{ inputs.trivyignores }}
         cache-dir: ${{ github.workspace }}/.trivy-cache
         # Trivy is already on PATH from the install step above. setup-trivy's install path is
         # dead (get.trivy.dev NXDOMAIN) — TSG-036, aquasecurity/trivy#11537. Do not remove.
@@ -153,6 +166,7 @@ runs:
         severity: ${{ inputs.severity }}
         ignore-unfixed: ${{ inputs.policy == 'block' }}
         exit-code: ${{ inputs.policy == 'warn' && '0' || '1' }}
+        trivyignores: ${{ inputs.trivyignores }}
         cache-dir: ${{ github.workspace }}/.trivy-cache
         # Same as pass 1 — Trivy comes from the install step; setup-trivy is dead (TSG-036).
         skip-setup-trivy: "true"
